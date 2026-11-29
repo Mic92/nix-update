@@ -25,7 +25,7 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - uses: Mic92/hestia@v3
       - name: Run garbage collection
         run: '"$HESTIA_BIN" gc ${{ inputs.dry-run && ''--dry-run'' || '''' }}'
