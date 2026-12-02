@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ast_grep_py import SgRoot
@@ -86,70 +85,3 @@ def replace_in_strings(
                     (rng.start.index, rng.end.index, content.replace(old, new))
                 )
     return apply_edits(text, edits)
-
-
-def _element_spans(items: SgNode) -> list[tuple[int, int]]:
-    """Spans of the list elements, each with the comments that belong to it."""
-    # An element owns the comment block directly above it and a comment
-    # trailing it on the same line.
-    spans: list[tuple[int, int]] = []
-    comment_start = None
-    comment_line = element_line = -1
-    for child in items.children():
-        if not child.is_named():
-            continue
-        rng = child.range()
-        if child.kind() != "comment":
-            start = rng.start.index
-            if comment_start is not None and rng.start.line <= comment_line + 1:
-                start = comment_start
-            spans.append((start, rng.end.index))
-            comment_start = None
-            element_line = rng.end.line
-        elif rng.start.line == element_line:
-            spans[-1] = (spans[-1][0], rng.end.index)
-        else:
-            if comment_start is None or rng.start.line > comment_line + 1:
-                comment_start = rng.start.index
-            comment_line = rng.end.line
-    return spans
-
-
-def remove_list_elements(
-    filename: str, name: str, line: int, indices: set[int], total: int
-) -> set[int]:
-    """Remove elements of the list bound to ``name`` and return those removed.
-
-    ``line`` is where Nix reports the attribute and ``total`` the length of
-    the evaluated list.  Both are checked against the source, as the list
-    may come from another file or be extended by a wrapper, in which case
-    the indices would point at the wrong elements.  For ``[ ... ] ++ ...``
-    only the leading list is considered.  Comments belonging to a removed
-    element go with it.
-    """
-    path = Path(filename)
-    text = path.read_text()
-    root = parse(text)
-    found = bindings(root, name) if root else []
-    at_line = [b for b in found if b.range().start.line == line - 1]
-    # `inherit name;` is reported at the inherit, not at the definition
-    binding = at_line[0] if at_line else found[0] if len(found) == 1 else None
-    value = binding.field("expression") if binding else None
-    concatenated = False
-    while value and value.kind() == "binary_expression":
-        value = value.field("left")
-        concatenated = True
-    if value is None or value.kind() != "list_expression":
-        return set()
-    if concatenated and not at_line:
-        return set()
-
-    spans = _element_spans(value)
-    if len(spans) > total or (not concatenated and len(spans) != total):
-        return set()
-    spans = [whole_lines(text, *span) for span in spans]
-
-    removed = {index for index in indices if index < len(spans)}
-    if removed:
-        path.write_text(apply_edits(text, [(*spans[i], "") for i in removed]))
-    return removed

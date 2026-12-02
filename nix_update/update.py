@@ -10,7 +10,6 @@ from .errors import UpdateError
 from .eval import Package, eval_attr
 from .git import old_version_from_git
 from .nix_ast import replace_in_strings
-from .patches import drop_merged_patches
 from .utils import info, run
 from .version import VersionFetchConfig, fetch_latest_version
 from .version.version import Version, VersionPreference
@@ -199,7 +198,6 @@ def update(opts: Options, *, parent_src_hash: str | None = None) -> Package:
             rev=new_package.rev,
             tag=new_package.tag,
         )
-        drop_merged_patches(opts, new_package)
         finalize(package, new_package)
         return package
 
@@ -222,10 +220,6 @@ def update(opts: Options, *, parent_src_hash: str | None = None) -> Package:
         and package.hash != parent_src_hash
     ):
         src_hash = update_src_hash(opts, package.filename, package.hash)
-
-    if update_hash and opts.update_src:
-        updated_package = eval_attr(opts)
-        drop_merged_patches(opts, updated_package)
 
     if opts.subpackages:
         for subpackage in opts.subpackages:
