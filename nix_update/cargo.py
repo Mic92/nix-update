@@ -109,7 +109,6 @@ def _update_cargo_lock(
         if not src:
             return
 
-        hashes = {}
         with Path(src).open("rb") as f:
             if isinstance(dst, CargoLockInSource):
                 with Path(dst.path).open("wb") as fdst:
@@ -125,8 +124,11 @@ def _update_cargo_lock(
                     f.seek(0)
 
             lock = tomllib.load(f)
-            hashes = _process_git_dependencies(lock)
+            _update_output_hashes(filename, lock)
 
+
+def _update_output_hashes(filename: str, lock: dict) -> None:
+    hashes = _process_git_dependencies(lock)
     path = Path(filename)
     path.write_text(set_output_hashes(path.read_text(), hashes))
 
@@ -145,5 +147,7 @@ def update_cargo_lock(
 
     if opts.generate_lockfile:
         generate_lockfile(opts, filename, "cargo", opts.get_package())
+        with (Path(filename).parent / "Cargo.lock").open("rb") as f:
+            _update_output_hashes(filename, tomllib.load(f))
     else:
         _update_cargo_lock(opts, filename, cargo_lock)
