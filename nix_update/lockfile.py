@@ -90,8 +90,14 @@ def build_source_with_tool(
       {package_expr}.overrideAttrs (old: {{
         {config.extra_nix_override}
         postUnpack = ''
-          cp -pr --reflink=auto -- $sourceRoot $out
+          cp -pr --reflink=auto -- "''${{sourceRoot%%/*}}" $out
+          chmod u+w $out
           mkdir -p "$out/nix-support"
+          if [[ "$sourceRoot" == */* ]]; then
+            printf '%s' "''${{sourceRoot#*/}}" > $out/nix-support/source-root
+          else
+            printf . > $out/nix-support/source-root
+          fi
           command -v {config.bin_name} > $out/nix-support/{config.bin_name}-bin || {{
             echo "no {config.bin_name} executable found in native build inputs" >&2
             exit 1
@@ -150,9 +156,12 @@ def generate_lockfile(
         with disable_copystat():
             shutil.copytree(src, tempdir, dirs_exist_ok=True, copy_function=shutil.copy)
 
+        source_root = (src / "nix-support" / "source-root").read_text()
+        workdir = str(Path(tempdir) / source_root)
+
         # Make any existing lockfile writable (files from Nix store are read-only)
         lockfile = resolve_lockfile_path(
-            tempdir,
+            workdir,
             opts.lockfile_metadata_path,
             config.lockfile_name,
         )
@@ -163,11 +172,11 @@ def generate_lockfile(
         bin_path = (
             (src / "nix-support" / f"{config.bin_name}-bin").read_text().rstrip("\n")
         )
-        run([bin_path, *config.cmd], cwd=tempdir)
+        run([bin_path, *config.cmd], cwd=workdir)
 
         # Find where the lockfile was generated
         lockfile = resolve_lockfile_path(
-            tempdir,
+            workdir,
             opts.lockfile_metadata_path,
             config.lockfile_name,
         )

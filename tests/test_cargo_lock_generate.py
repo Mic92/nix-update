@@ -132,3 +132,22 @@ def test_with_lockfile_metadata_path_outside_workspace(
     ).stdout.strip()
     print(diff)
     assert "https://github.com/lancedb/lance/compare/v0.15.0...v0.16.1" in diff
+
+
+def test_source_root_subdirectory(testpkgs_git: Path) -> None:
+    main(
+        [
+            "--file",
+            str(testpkgs_git),
+            "--commit",
+            "cargoLock.generate.source-root-subdirectory",
+            "--version",
+            "v0.4.5",
+            "--generate-lockfile",
+        ],
+    )
+    lockfile = (
+        testpkgs_git / "cargo-lock-generate" / "source-root-subdirectory" / "Cargo.lock"
+    ).read_text()
+    assert 'name = "safetensors-python"' in lockfile
+    assert 'name = "safetensors"\nversion = "0.4.5"' in lockfile
