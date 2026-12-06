@@ -165,3 +165,22 @@ def test_git_dependency(testpkgs_git: Path) -> None:
         ],
         check=True,
     )
+
+
+def test_source_root_subdirectory(testpkgs_git: Path) -> None:
+    main(
+        [
+            "--file",
+            str(testpkgs_git),
+            "--commit",
+            "cargoLock.generate.source-root-subdirectory",
+            "--version",
+            "v0.4.5",
+            "--generate-lockfile",
+        ],
+    )
+    lockfile = (
+        testpkgs_git / "cargo-lock-generate" / "source-root-subdirectory" / "Cargo.lock"
+    ).read_text()
+    assert 'name = "safetensors-python"' in lockfile
+    assert 'name = "safetensors"\nversion = "0.4.5"' in lockfile
