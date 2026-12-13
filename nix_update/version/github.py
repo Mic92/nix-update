@@ -8,6 +8,7 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from http import HTTPStatus
+from http.client import IncompleteRead
 from typing import Any
 from urllib.parse import ParseResult, unquote, urlparse
 from xml.etree.ElementTree import Element, ParseError
@@ -63,8 +64,11 @@ def _dorequest(
     url: ParseResult,
     feed_url: str,
     extra_headers: dict[str, str] | None = None,
+    data: bytes | None = None,
 ) -> bytes | None:
-    request = urllib.request.Request(feed_url, headers=extra_headers or {})
+    # A body makes this a POST (GitHub's GraphQL API); without one it is
+    # the plain GET every existing caller expects.
+    request = urllib.request.Request(feed_url, headers=extra_headers or {}, data=data)
 
     try:
         netrccreds = netrc.netrc().authenticators(url.netloc)
@@ -109,19 +113,12 @@ DEFAULT_RELEASES_LIMIT = 1000
 RELEASES_PER_PAGE = 100
 
 
-def fetch_github_versions_from_releases(
+def _fetch_releases_rest(
     url: ParseResult,
-    owner: str,
-    repo: str,
-    limit: int = DEFAULT_RELEASES_LIMIT,
+    api_base: str,
+    extra_headers: dict[str, str],
+    limit: int,
 ) -> list[Version]:
-    api_base = f"https://api.github.com/repos/{owner}/{repo}"
-    if url.netloc not in {"github.com", "api.github.com"}:
-        api_base = f"https://{url.netloc}/api/v3/repos/{owner}/{repo}"
-
-    token = os.environ.get("GITHUB_TOKEN")
-    extra_headers = {} if token is None else {"Authorization": f"Bearer {token}"}
-
     # Releases are ordered by creation date, not version, so the wanted
     # release can sit on any page.
     versions: list[Version] = []
@@ -142,6 +139,120 @@ def fetch_github_versions_from_releases(
             break
         page += 1
     return versions
+
+
+# Only the two fields nix-update reads. The REST API instead embeds
+# every release asset, so one page for a repo like openai/codex is
+# 33 MB where this query needs a few kilobytes -- and cannot time out
+# server-side for size reasons.
+_GRAPHQL_RELEASES_QUERY = """
+query($owner: String!, $repo: String!, $first: Int!, $after: String) {
+  repository(owner: $owner, name: $repo) {
+    releases(
+      first: $first
+      after: $after
+      orderBy: {field: CREATED_AT, direction: DESC}
+    ) {
+      pageInfo { hasNextPage endCursor }
+      nodes { tagName isPrerelease isDraft }
+    }
+  }
+}
+"""
+
+
+def _graphql_endpoint(url: ParseResult) -> str:
+    if url.netloc in {"github.com", "api.github.com"}:
+        return "https://api.github.com/graphql"
+    # GitHub Enterprise serves GraphQL next to (not under) /api/v3.
+    return f"https://{url.netloc}/api/graphql"
+
+
+def _fetch_releases_graphql(
+    url: ParseResult,
+    owner: str,
+    repo: str,
+    token: str,
+    limit: int,
+) -> list[Version] | None:
+    """Fetch releases via GraphQL, or ``None`` to fall back to REST."""
+    endpoint = _graphql_endpoint(url)
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    versions: list[Version] = []
+    after: str | None = None
+    try:
+        while len(versions) < limit:
+            payload = json.dumps(
+                {
+                    "query": _GRAPHQL_RELEASES_QUERY,
+                    "variables": {
+                        "owner": owner,
+                        "repo": repo,
+                        "first": min(RELEASES_PER_PAGE, limit - len(versions)),
+                        "after": after,
+                    },
+                }
+            ).encode()
+            info(f"fetch {endpoint}")
+            resp = _dorequest(url, endpoint, headers, data=payload)
+            if resp is None:
+                return None
+            decoded = json.loads(resp)
+            if not isinstance(decoded, dict) or "errors" in decoded:
+                info("graphql releases request returned errors, falling back to REST")
+                return None
+            releases = decoded["data"]["repository"]["releases"]
+            nodes = releases["nodes"]
+            for node in nodes:
+                if node is None or node.get("isDraft") or not node.get("tagName"):
+                    continue
+                versions.append(Version(node["tagName"], node["isPrerelease"]))
+            page_info = releases["pageInfo"]
+            if not page_info["hasNextPage"] or not nodes:
+                break
+            after = page_info["endCursor"]
+            if after is None:
+                break
+    except (
+        OSError,
+        IncompleteRead,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as e:
+        info(f"graphql releases request failed ({e}), falling back to REST")
+        return None
+    else:
+        return versions
+
+
+def fetch_github_versions_from_releases(
+    url: ParseResult,
+    owner: str,
+    repo: str,
+    limit: int = DEFAULT_RELEASES_LIMIT,
+) -> list[Version]:
+    api_base = f"https://api.github.com/repos/{owner}/{repo}"
+    if url.netloc not in {"github.com", "api.github.com"}:
+        api_base = f"https://{url.netloc}/api/v3/repos/{owner}/{repo}"
+
+    token = os.environ.get("GITHUB_TOKEN")
+    extra_headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+
+    if token:
+        # GraphQL needs authentication, without a token REST is the
+        # only option. REST also remains the fallback whenever GraphQL
+        # is unavailable (old GHE, errors, unexpected shapes), so this
+        # is strictly an optimisation where a token is already present.
+        versions = _fetch_releases_graphql(url, owner, repo, token, limit)
+        if versions is not None:
+            return versions
+    return _fetch_releases_rest(url, api_base, extra_headers, limit)
 
 
 def fetch_github_versions_from_feed(

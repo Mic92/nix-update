@@ -12,6 +12,8 @@ from nix_update.version.version import VersionPreference
 if TYPE_CHECKING:
     from urllib.request import Request
 
+    import pytest
+
     from tests import conftest
 
 # Page 1 contains only prereleases, the stable release is on page 2.
@@ -21,8 +23,13 @@ PAGES = {
 }
 
 
-def test_paginates_past_prerelease_only_page(helpers: conftest.Helpers) -> None:
+def test_paginates_past_prerelease_only_page(
+    helpers: conftest.Helpers, monkeypatch: pytest.MonkeyPatch
+) -> None:
     del helpers
+    # These tests exercise the REST path explicitly; with a token set
+    # (as in CI) releases would be fetched via GraphQL instead.
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     requests: list[str] = []
 
     def fake_urlopen(req: Request, timeout: float | None = None) -> BinaryIO:
@@ -45,8 +52,11 @@ def test_paginates_past_prerelease_only_page(helpers: conftest.Helpers) -> None:
     assert len(requests) == len(PAGES)
 
 
-def test_releases_limit(helpers: conftest.Helpers) -> None:
+def test_releases_limit(
+    helpers: conftest.Helpers, monkeypatch: pytest.MonkeyPatch
+) -> None:
     del helpers
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     requests: list[str] = []
 
     def fake_urlopen(req: Request, timeout: float | None = None) -> BinaryIO:
