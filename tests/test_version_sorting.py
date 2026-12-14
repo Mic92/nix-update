@@ -50,6 +50,7 @@ class _FakeUrlopen:
         _ = request, timeout  # satisfy interface contract
         resp = io.BytesIO(self.feed_bytes)
         resp.status = 200  # type: ignore[attr-defined]
+        resp.headers = {}  # type: ignore[attr-defined]
         return resp
 
 

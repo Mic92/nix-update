@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import gzip
 import json
 import unittest.mock
 from io import BytesIO
-from typing import TYPE_CHECKING, BinaryIO
+from typing import TYPE_CHECKING, ClassVar
 from urllib.parse import parse_qs, urlparse
 
 from nix_update.version import VersionFetchConfig, fetch_latest_version
@@ -21,15 +22,24 @@ PAGES = {
 }
 
 
+class GzipResponse(BytesIO):
+    headers: ClassVar = {"Content-Encoding": "gzip"}
+
+
+def releases_response(req: Request) -> GzipResponse:
+    assert req.get_header("Accept-encoding") == "gzip"
+    page = int(parse_qs(urlparse(req.get_full_url()).query)["page"][0])
+    return GzipResponse(gzip.compress(json.dumps(PAGES.get(page, [])).encode()))
+
+
 def test_paginates_past_prerelease_only_page(helpers: conftest.Helpers) -> None:
     del helpers
     requests: list[str] = []
 
-    def fake_urlopen(req: Request, timeout: float | None = None) -> BinaryIO:
+    def fake_urlopen(req: Request, timeout: float | None = None) -> GzipResponse:
         del timeout  # Unused in test
         requests.append(req.get_full_url())
-        page = int(parse_qs(urlparse(req.get_full_url()).query)["page"][0])
-        return BytesIO(json.dumps(PAGES.get(page, [])).encode())
+        return releases_response(req)
 
     with unittest.mock.patch("urllib.request.urlopen", fake_urlopen):
         version = fetch_latest_version(
@@ -49,11 +59,10 @@ def test_releases_limit(helpers: conftest.Helpers) -> None:
     del helpers
     requests: list[str] = []
 
-    def fake_urlopen(req: Request, timeout: float | None = None) -> BinaryIO:
+    def fake_urlopen(req: Request, timeout: float | None = None) -> GzipResponse:
         del timeout  # Unused in test
         requests.append(req.get_full_url())
-        page = int(parse_qs(urlparse(req.get_full_url()).query)["page"][0])
-        return BytesIO(json.dumps(PAGES.get(page, [])).encode())
+        return releases_response(req)
 
     with unittest.mock.patch("urllib.request.urlopen", fake_urlopen):
         version = fetch_latest_version(

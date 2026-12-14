@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import netrc
 import os
@@ -64,7 +65,10 @@ def _dorequest(
     feed_url: str,
     extra_headers: dict[str, str] | None = None,
 ) -> bytes | None:
-    request = urllib.request.Request(feed_url, headers=extra_headers or {})
+    # Release pages embed all assets and can exceed 30 MB uncompressed.
+    request = urllib.request.Request(
+        feed_url, headers={"Accept-Encoding": "gzip", **(extra_headers or {})}
+    )
 
     try:
         netrccreds = netrc.netrc().authenticators(url.netloc)
@@ -82,7 +86,9 @@ def _dorequest(
 
     try:
         with urllib.request.urlopen(request, timeout=DEFAULT_TIMEOUT) as response:
-            return response.read()
+            data = response.read()
+            gzipped = response.headers.get("Content-Encoding") == "gzip"
+            return gzip.decompress(data) if gzipped else data
     except urllib.error.HTTPError as e:
         if e.code == HTTPStatus.NOT_FOUND:
             info(f"HTTP 404: {feed_url} not found")

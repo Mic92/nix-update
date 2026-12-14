@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import unittest.mock
+from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING, BinaryIO
+from typing import TYPE_CHECKING, ClassVar
 from urllib.parse import urlparse
 
 from nix_update.version import VersionFetchConfig, fetch_latest_version
@@ -16,14 +17,20 @@ if TYPE_CHECKING:
 TEST_ROOT = Path(__file__).parent.resolve()
 
 
-def fake_urlopen(req: Request, timeout: float | None = None) -> BinaryIO:
+class FakeResponse(BytesIO):
+    headers: ClassVar = {}
+
+
+def fake_urlopen(req: Request, timeout: float | None = None) -> FakeResponse:
     del timeout  # Unused in test
     url = req.get_full_url()
     if url.endswith("releases.atom"):
-        return TEST_ROOT.joinpath("test_branch_releases.atom").open("rb")
-    if "/releases?per_page=100" in url:
-        return TEST_ROOT.joinpath("test_branch_releases.json").open("rb")
-    return TEST_ROOT.joinpath("test_branch_commits_master.atom").open("rb")
+        name = "test_branch_releases.atom"
+    elif "/releases?per_page=100" in url:
+        name = "test_branch_releases.json"
+    else:
+        name = "test_branch_commits_master.atom"
+    return FakeResponse(TEST_ROOT.joinpath(name).read_bytes())
 
 
 def test_branch(helpers: conftest.Helpers) -> None:
