@@ -148,7 +148,13 @@ def generate_lockfile(
     with tempfile.TemporaryDirectory() as tempdir:
         # Copy source to temp directory
         with disable_copystat():
-            shutil.copytree(src, tempdir, dirs_exist_ok=True, copy_function=shutil.copy)
+            shutil.copytree(
+                src,
+                tempdir,
+                dirs_exist_ok=True,
+                copy_function=shutil.copy,
+                ignore_dangling_symlinks=True,
+            )
 
         # Make any existing lockfile writable (files from Nix store are read-only)
         lockfile = resolve_lockfile_path(
