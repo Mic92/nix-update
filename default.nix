@@ -32,4 +32,5 @@ pkgs.python3Packages.buildPythonApplication {
       pkgs.yarn-berry.yarn-berry-fetcher
     ])
   ];
+  meta.mainProgram = "nix-update";
 }
