@@ -132,3 +132,36 @@ def test_with_lockfile_metadata_path_outside_workspace(
     ).stdout.strip()
     print(diff)
     assert "https://github.com/lancedb/lance/compare/v0.15.0...v0.16.1" in diff
+
+
+def test_git_dependency(testpkgs_git: Path) -> None:
+    main(
+        [
+            "--file",
+            str(testpkgs_git),
+            "--commit",
+            "cargoLock.generate.git-dependency",
+            "--version",
+            "v3.1.0",
+            "--generate-lockfile",
+        ],
+    )
+    nix_file = (
+        testpkgs_git / "cargo-lock-generate" / "git-dependency" / "default.nix"
+    ).read_text()
+    print(nix_file)
+    assert '"harmonia-file-core-3.0.1"' not in nix_file
+    assert '"harmonia-file-core-3.1.0" = "sha256-' in nix_file
+    subprocess.run(
+        [
+            "nix",
+            "build",
+            "--no-link",
+            "--extra-experimental-features",
+            "nix-command",
+            "-f",
+            str(testpkgs_git),
+            "cargoLock.generate.git-dependency.cargoDeps",
+        ],
+        check=True,
+    )

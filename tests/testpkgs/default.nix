@@ -6,6 +6,7 @@
   bitbucket-snapshot = pkgs.callPackage ./bitbucket.nix { isSnapshot = true; };
   cargoLock.expand = pkgs.callPackage ./cargo-lock-expand { };
   cargoLock.generate.simple = pkgs.callPackage ./cargo-lock-generate/simple { };
+  cargoLock.generate.git-dependency = pkgs.callPackage ./cargo-lock-generate/git-dependency { };
   cargoLock.generate.with-lockfile-metadata-path =
     pkgs.callPackage ./cargo-lock-generate/with-lockfile-metadata-path
       { };
