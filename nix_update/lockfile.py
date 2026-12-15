@@ -90,8 +90,10 @@ def build_source_with_tool(
       {package_expr}.overrideAttrs (old: {{
         {config.extra_nix_override}
         postUnpack = ''
-          cp -pr --reflink=auto -- $sourceRoot $out
+          cp -pr --reflink=auto -- "''${{sourceRoot%%/*}}" $out
+          chmod u+w $out
           mkdir -p "$out/nix-support"
+          echo "$sourceRoot" > $out/nix-support/source-root
           command -v {config.bin_name} > $out/nix-support/{config.bin_name}-bin || {{
             echo "no {config.bin_name} executable found in native build inputs" >&2
             exit 1
@@ -120,12 +122,14 @@ def build_source_with_tool(
     return Path(res.stdout.strip())
 
 
-def resolve_lockfile_path(tempdir: str, metadata_path: str, lockfile_name: str) -> Path:
+def resolve_lockfile_path(
+    workdir: Path, metadata_path: str, lockfile_name: str
+) -> Path:
     """Resolve the actual path of the generated lockfile."""
-    lockfile_in_subdir = Path(tempdir) / metadata_path / lockfile_name
+    lockfile_in_subdir = workdir / metadata_path / lockfile_name
     if lockfile_in_subdir.exists():
         return lockfile_in_subdir
-    return Path(tempdir) / lockfile_name
+    return workdir / lockfile_name
 
 
 def generate_lockfile(
@@ -156,9 +160,12 @@ def generate_lockfile(
                 ignore_dangling_symlinks=True,
             )
 
+        source_root = (src / "nix-support" / "source-root").read_text().strip()
+        workdir = Path(tempdir, *Path(source_root).parts[1:])
+
         # Make any existing lockfile writable (files from Nix store are read-only)
         lockfile = resolve_lockfile_path(
-            tempdir,
+            workdir,
             opts.lockfile_metadata_path,
             config.lockfile_name,
         )
@@ -169,11 +176,11 @@ def generate_lockfile(
         bin_path = (
             (src / "nix-support" / f"{config.bin_name}-bin").read_text().rstrip("\n")
         )
-        run([bin_path, *config.cmd], cwd=tempdir)
+        run([bin_path, *config.cmd], cwd=workdir)
 
         # Find where the lockfile was generated
         lockfile = resolve_lockfile_path(
-            tempdir,
+            workdir,
             opts.lockfile_metadata_path,
             config.lockfile_name,
         )
