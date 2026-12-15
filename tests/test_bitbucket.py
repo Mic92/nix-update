@@ -39,8 +39,8 @@ def test_version(testpkgs_git: Path) -> None:
     print(commit)
     assert version in commit
     assert "bitbucket" in commit
-    assert "/nielsenb/aniso8601/branches/compare/" in commit
-    assert "%0Dv9.0.0" in commit
+    assert "/natemaia/dk/branches/compare/" in commit
+    assert "%0Dv2.2" in commit
 
 
 # integration test for bitbucket snapshots
@@ -78,5 +78,5 @@ def test_snapshot(testpkgs_git: Path) -> None:
     print(commit)
     assert version in commit
     assert "bitbucket" in commit
-    assert "/nielsenb/aniso8601/branches/compare/" in commit
-    assert "%0D55b1b849a57341a303ae47eb67c7ecf8c283b7f8" in commit
+    assert "/natemaia/dk/branches/compare/" in commit
+    assert "%0D8112a2e658cc78d955b84e313995e4cecb9dec57" in commit
