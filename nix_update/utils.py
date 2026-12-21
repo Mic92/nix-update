@@ -25,7 +25,7 @@ LOG_LEVEL = LogLevel.INFO
 
 def color_text(code: int, file: IO[Any] = sys.stdout) -> Callable[[str], None]:
     def wrapper(text: str) -> None:
-        if LOG_LEVEL < LogLevel.INFO:
+        if LOG_LEVEL > LogLevel.INFO:
             return
         if HAS_TTY:
             print(f"\x1b[{code}m{text}\x1b[0m", file=file)
