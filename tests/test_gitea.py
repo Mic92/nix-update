@@ -54,6 +54,6 @@ def test_tags_newer_than_releases() -> None:
     )
     version = fetch_latest_version(
         url,
-        VersionFetchConfig(VersionPreference.STABLE, "(.*)", old_rev_tag="0.3.2"),
+        VersionFetchConfig(VersionPreference.STABLE, "(.*)"),
     )
     assert tuple(map(int, version.number.split("."))) >= (0, 3, 2)

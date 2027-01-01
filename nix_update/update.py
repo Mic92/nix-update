@@ -89,7 +89,6 @@ def fetch_new_version(
         preference=preference,
         version_regex=version_regex,
         branch=branch,
-        old_rev_tag=old_rev_tag,
         version_prefix=version_prefix,
         fetcher_args={
             "use_github_releases": opts.use_github_releases,

@@ -34,7 +34,6 @@ class VersionFetchConfig:
     preference: VersionPreference
     version_regex: str
     branch: str | None = None
-    old_rev_tag: str | None = None
     version_prefix: str = ""
     fetcher_args: dict[str, Any] | None = field(default_factory=dict)
 
@@ -148,7 +147,7 @@ def find_prefixed_version(
     if config.version_prefix == "":
         return None
 
-    ver = next(
+    return next(
         (
             Version(
                 version.number.removeprefix(config.version_prefix),
@@ -160,10 +159,6 @@ def find_prefixed_version(
         ),
         None,
     )
-
-    if ver is not None and ver.rev != config.old_rev_tag:
-        return ver
-    return None
 
 
 def fetch_latest_version(

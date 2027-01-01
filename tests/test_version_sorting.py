@@ -118,6 +118,26 @@ def test_sorting_with_major_version_differences() -> None:
         assert version.number == "2.0.0"
 
 
+def test_current_prefixed_release_wins_over_dated_snapshot() -> None:
+    """An older snapshot can sort above the latest release by its date."""
+    feed = _build_github_atom_feed(["v1.2.3", "master-20250101-abcdef"])
+    with unittest.mock.patch(
+        "nix_update.version.github.urllib.request.urlopen",
+        _FakeUrlopen(feed),
+    ):
+        version = fetch_latest_version(
+            urlparse("https://github.com/owner/repo/archive/v1.2.3.tar.gz"),
+            VersionFetchConfig(
+                preference=VersionPreference.STABLE,
+                version_regex=r"(.*)",
+                version_prefix="v",
+            ),
+        )
+
+    assert version.number == "1.2.3"
+    assert version.rev == "v1.2.3"
+
+
 def test_postgis_scenario() -> None:
     """PostGIS: 3.5.4 published after 3.6.0 — should pick 3.6.0."""
     feed = _build_github_atom_feed(

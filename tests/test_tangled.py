@@ -50,7 +50,7 @@ def test_main(testpkgs_git: Path) -> None:
 def test_stable() -> None:
     version = fetch_latest_version(
         urlparse(f"{REPO}/archive/refs/tags/v0.8.0"),
-        VersionFetchConfig(VersionPreference.STABLE, "v(.*)", old_rev_tag="v0.8.0"),
+        VersionFetchConfig(VersionPreference.STABLE, "v(.*)"),
     )
     assert tuple(map(int, version.number.split("."))) >= (0, 9, 1)
 
