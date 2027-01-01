@@ -148,7 +148,7 @@ def find_prefixed_version(
     if config.version_prefix == "":
         return None
 
-    ver = next(
+    return next(
         (
             Version(
                 version.number.removeprefix(config.version_prefix),
@@ -160,10 +160,6 @@ def find_prefixed_version(
         ),
         None,
     )
-
-    if ver is not None and ver.rev != config.old_rev_tag:
-        return ver
-    return None
 
 
 def fetch_latest_version(
