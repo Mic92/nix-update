@@ -131,7 +131,6 @@ def test_current_prefixed_release_wins_over_dated_snapshot() -> None:
                 preference=VersionPreference.STABLE,
                 version_regex=r"(.*)",
                 version_prefix="v",
-                old_rev_tag="v1.2.3",
             ),
         )
 

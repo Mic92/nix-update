@@ -34,7 +34,6 @@ class VersionFetchConfig:
     preference: VersionPreference
     version_regex: str
     branch: str | None = None
-    old_rev_tag: str | None = None
     version_prefix: str = ""
     fetcher_args: dict[str, Any] | None = field(default_factory=dict)
 
